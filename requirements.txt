@@ -1,15 +1,16 @@
-requests
-responses
-pybikes
-pandas
-matplotlib
-pytest
-Flask
-Jinja2
-scipy
-numpy
-pillow
-pymongo
-flask-sqlalchemy
-PyJWT
-jsonschema
+# Dependències per treballar en LOCAL amb tot el projecte (sense Docker):
+# executar els tests dels dos serveis i els scripts del client.
+# Cada part té també el seu propi requirements.txt (l'enunciat ho demana per projecte):
+#   odontocare/servicio_usuarios/requirements.txt
+#   odontocare/servicio_citas/requirements.txt
+#   odontocare/cliente/requirements.txt
+#
+# Instal·lació:  python -m pip install -r requirements.txt
+-r odontocare/servicio_usuarios/requirements.txt
+-r odontocare/servicio_citas/requirements.txt
+-r odontocare/cliente/requirements.txt
+
+# Eines de proves i qualitat de codi
+pytest==9.2.0
+responses==0.26.3
+flake8==7.5.0

@@ -1,0 +1,8 @@
+tipo,username,password,nombre,telefono,estado,especialidad,direccion
+admin,admin,Admin1234!,Administració OdontoCare,,,,
+centro,,,OdontoCare Badalona,,,,
+doctor,dr.sense.especialitat,DoctorProva2027,Doctor Sense Especialitat,,,,
+paciente,pac.telefon.malament,PacientProva1,Pacient Telèfon Erroni,6001-ABC,ACTIVO,,
+paciente,pac.estat.malament,PacientProva2,Pacient Estat Erroni,600999888,DE BAIXA,,
+dentista,ningu,Contrasenya123,Tipus Inexistent,,,,
+paciente,pac.correcte,PacientProva3,Pacient Correcte,600999777,ACTIVO,,

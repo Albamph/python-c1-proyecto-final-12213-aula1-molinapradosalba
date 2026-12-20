@@ -1,0 +1,2 @@
+# Dependències del client (carga_inicial.py i pruebas_endpoints.py), versions fixades.
+requests==2.34.2

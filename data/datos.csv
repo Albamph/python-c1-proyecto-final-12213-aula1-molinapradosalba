@@ -1,0 +1,16 @@
+tipo,username,password,nombre,telefono,estado,especialidad,direccion
+admin,admin,Admin1234!,Administració OdontoCare,,,,
+secretaria,secretaria.marta,Secretaria2027,Marta Soler,,,,
+centro,,,OdontoCare Sants,,,,"Carrer de Sants 120, 08014 Barcelona"
+centro,,,OdontoCare Gràcia,,,,"Carrer Gran de Gràcia 45, 08012 Barcelona"
+centro,,,OdontoCare Sant Cugat,,,,"Rambla del Celler 10, 08172 Sant Cugat del Vallès"
+doctor,dra.puig,DoctoraPuig2027,Laia Puig,,,Odontologia general,
+doctor,dr.ferrer,DoctorFerrer2027,Jordi Ferrer,,,Ortodòncia,
+doctor,dra.vidal,DoctoraVidal2027,Núria Vidal,,,Endodòncia,
+doctor,dr.serra,DoctorSerra2027,Pau Serra,,,Periodòncia,
+paciente,pac.garcia,PacientGarcia1,Anna Garcia,600123001,ACTIVO,,
+paciente,pac.martinez,PacientMartinez1,Marc Martínez,600123002,ACTIVO,,
+paciente,pac.lopez,PacientLopez1,Laura López,600123003,ACTIVO,,
+paciente,pac.sanchez,PacientSanchez1,Pere Sánchez,600123004,ACTIVO,,
+paciente,pac.roca,PacientRoca1,Clara Roca,600123005,ACTIVO,,
+paciente,pac.costa,PacientCosta1,Oriol Costa,600123006,INACTIVO,,

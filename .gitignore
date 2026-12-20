@@ -243,3 +243,5 @@ fabric.properties
 *.DS_Store*
 .python-version
 myenv/
+# Bases de dades SQLite generades en executar els serveis
+*.db

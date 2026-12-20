@@ -1,0 +1,57 @@
+# OdontoCare — arquitectura distribuïda amb dos microserveis.
+#
+# Engegar-ho tot:   docker compose up --build -d
+# Veure els logs:   docker compose logs -f
+# Aturar-ho tot:    docker compose down          (les dades es conserven)
+# Esborrar dades:   docker compose down -v
+#
+# Cada servei té el seu contenidor i la seva base de dades (en un volum propi).
+# Només es comuniquen per REST a través de la xarxa interna "odontocare-red".
+
+services:
+  servicio-usuarios:
+    build: ./servicio_usuarios
+    image: odontocare-usuarios:1.0
+    container_name: odontocare-usuarios
+    environment:
+      # Els valors es poden canviar creant un fitxer .env (vegeu .env.example).
+      JWT_SECRET: ${JWT_SECRET:-clau-de-desenvolupament-NOMES-per-a-proves-locals-canvia-la}
+      JWT_MINUTOS_VALIDEZ: ${JWT_MINUTOS_VALIDEZ:-60}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin1234!}
+      DATABASE_URL: sqlite:////app/datos/usuarios.db
+    volumes:
+      - datos-usuarios:/app/datos
+    ports:
+      - "5001:5001"
+    networks:
+      - odontocare-red
+    restart: unless-stopped
+
+  servicio-citas:
+    build: ./servicio_citas
+    image: odontocare-citas:1.0
+    container_name: odontocare-citas
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-clau-de-desenvolupament-NOMES-per-a-proves-locals-canvia-la}
+      DATABASE_URL: sqlite:////app/datos/citas.db
+      # Dins de la xarxa de Docker, el nom del servei fa de nom de màquina.
+      USUARIOS_URL: http://servicio-usuarios:5001
+    volumes:
+      - datos-citas:/app/datos
+    ports:
+      - "5002:5002"
+    networks:
+      - odontocare-red
+    depends_on:
+      servicio-usuarios:
+        # No engeguem les cites fins que el servei d'usuaris respon a /salud.
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  datos-usuarios:
+  datos-citas:
+
+networks:
+  odontocare-red:

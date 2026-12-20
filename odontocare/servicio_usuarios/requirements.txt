@@ -1,0 +1,8 @@
+# Dependències del servei d'usuaris, amb versions FIXADES perquè el projecte
+# s'instal·li igual a qualsevol ordinador (lliçó del projecte final del B2).
+Flask==3.1.3
+Werkzeug==3.1.9
+Flask-SQLAlchemy==3.1.1
+SQLAlchemy==2.1.10
+PyJWT==2.15.1
+gunicorn==27.0.1

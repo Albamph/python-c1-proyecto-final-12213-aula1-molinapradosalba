@@ -1,146 +1,324 @@
-# Proyecto Final Python C1 — OdontoCare
+# OdontoCare — Projecte final Python C1
 
-## Introducción
+**Alumna:** Alba Molina-Prados Hinojosa · **Usuari de GitHub:** Albamph
+**Aula:** 12.213 - Python C1 - Aula 1 · Escola de Programació (UOC)
 
-El objetivo principal de este proyecto es integrar los distintos contenidos del curso y aplicarlos al desarrollo de una solución backend completa y funcional. Para ello, el estudiante deberá implementar un sistema que combine los siguientes componentes fundamentales:
+Backend per a una xarxa de clíniques dentals que gestiona **pacients, doctors, centres i cites**. Està format per **dos microserveis** Flask independents, cadascun amb la seva base de dades SQLite i el seu contenidor Docker, que només es comuniquen per **REST**. Tot l'accés està protegit amb **tokens JWT**.
 
-* **Framework Backend**: Desarrollo de una API REST utilizando Flask, organizada de forma profesional mediante Blueprints para asegurar modularidad y escalabilidad.
-* **Persistencia de Datos**: Uso de una base de datos SQLite, gestionada a través de SQLAlchemy como ORM para modelar entidades, relaciones y operaciones CRUD.
-* **Seguridad**: Implementación de un mecanismo de autenticación basado en tokens, garantizando el acceso seguro a los distintos recursos del sistema.
-* **Cliente Externo**: Creación de un script independiente en Python que consuma los servicios de la API utilizando la biblioteca `requests`, demostrando la correcta interacción entre cliente y servidor.
-* **Arquitectura Distribuida y Comunicación entre Servicios**: Creación de imágenes en Docker.
-
-Este objetivo busca consolidar las competencias del nivel C1, permitiendo al estudiante demostrar su capacidad para diseñar, desarrollar e integrar un backend completo con un enfoque profesional.
+> L'enunciat original és als PDF de l'arrel del repositori (`Exercici Final - Python C1 - 20252-CAT.pdf` i la versió en castellà).
 
 ---
 
-## Escenario del Proyecto
+## Índex
 
-Una red de clínicas dentales ha decidido modernizar sus operaciones creando una aplicación a la medida para gestionar las citas de los pacientes y la disponibilidad de los odontólogos. Actualmente, el sistema se maneja de forma manual, lo que provoca errores frecuentes, duplicidad de información y falta de trazabilidad en los procesos administrativos.
-
-Como desarrollador backend asignado al proyecto, tu misión consiste en diseñar y construir una solución integral, robusta y escalable, que permita cubrir todas las necesidades del nuevo sistema de gestión **OdontoCare**. Para ello, se requiere el desarrollo de una API RESTful profesional, siguiendo buenas prácticas de arquitectura de software, seguridad y persistencia de datos.
-
-El sistema debe permitir la administración eficiente de la información mediante los siguientes módulos esenciales:
-
-* Pacientes
-* Doctores
-* Centros médicos o clínicas
-* Citas médicas
-
-Toda la información gestionada por la API debe persistir en una base de datos confiable. Además, el acceso a los recursos debe estar controlado mediante un mecanismo de autenticación basado en tokens (JWT o similar), garantizando que solo los usuarios autorizados puedan interactuar con los datos.
-
-El formato de comunicación de todos los servicios será exclusivamente **JSON**, por lo que cada endpoint debe responder consistentemente en este formato, tanto en operaciones exitosas como en el manejo de errores.
-
-El estudiante deberá definir y organizar adecuadamente la estructura del proyecto. Adicionalmente, deberá incluir un archivo `requirements.txt` para cada proyecto, en el cual se especifiquen todas las librerías y dependencias necesarias, incorporando aquellas que considere pertinentes para el correcto desarrollo de la actividad.
+1. [Arquitectura](#1-arquitectura)
+2. [Estructura del repositori](#2-estructura-del-repositori)
+3. [Com executar-ho](#3-com-executar-ho)
+4. [Usuaris i rols](#4-usuaris-i-rols)
+5. [Endpoints](#5-endpoints)
+6. [Regles de negoci de les cites](#6-regles-de-negoci-de-les-cites)
+7. [Proves](#7-proves)
+8. [Decisions de disseny i relació amb els apunts](#8-decisions-de-disseny-i-relació-amb-els-apunts)
+9. [Vídeo](#9-vídeo)
 
 ---
 
-## Objetivos Principales del Sistema
+## 1. Arquitectura
 
-* Diseñar una API RESTful organizada, modular y mantenible.
-* Implementar operaciones CRUD para pacientes, doctores, centros y citas.
-* Garantizar la persistencia de la información en una base de datos (SQL o NoSQL).
-* Incorporar un sistema de autenticación segura por tokens.
-* Asegurar que todas las respuestas se entreguen en formato JSON.
-* Aplicar buenas prácticas como validación de datos, manejo de excepciones, paginación y documentación básica del API.
-* Implementar una arquitectura distribuida basada en contenedores Docker.
+```mermaid
+flowchart LR
+    C["Client<br/>carga_inicial.py<br/>pruebas_endpoints.py"]
+    CSV[("data/datos.csv")]
+    subgraph Docker["Docker Compose · xarxa odontocare-red"]
+        U["servicio-usuarios :5001<br/>auth_bp + admin_bp"]
+        DBU[("usuarios.db")]
+        CI["servicio-citas :5002<br/>citas_bp"]
+        DBC[("citas.db")]
+    end
+    CSV -->|llegeix i valida| C
+    C -->|"POST /auth/login<br/>POST /admin/..."| U
+    C -->|"POST/GET/PUT /citas"| CI
+    CI -->|"GET /admin/doctores/&lt;id&gt;<br/>GET /admin/centros/&lt;id&gt;<br/>GET /admin/pacientes/&lt;id&gt;"| U
+    U --- DBU
+    CI --- DBC
+```
 
----
+| Microservei | Responsabilitat | Base de dades | Port |
+|---|---|---|---|
+| **servicio-usuarios** | Login i tokens (`auth_bp`), altes i consultes de usuaris, doctors, pacients i centres (`admin_bp`) | `usuarios.db` (Usuario, Paciente, Doctor, Centro) | 5001 |
+| **servicio-citas** | Agendar, llistar, cancel·lar, reprogramar i eliminar cites (`citas_bp`) | `citas.db` (Cita) | 5002 |
 
-## Arquitectura de la Solución
-
-Para garantizar un desarrollo ordenado, escalable y alineado con buenas prácticas de ingeniería de software, la API debe implementarse utilizando una arquitectura modular basada en **Blueprints de Flask**. Esto permitirá separar la lógica del sistema por dominios funcionales, facilitando su mantenimiento, comprensión y reutilización.
-
-La solución no debe concentrar todo el código en un solo archivo. En su lugar, se exige una estructura organizada que distribuya la lógica en módulos claros y coherentes. La API deberá estructurarse, como mínimo, con los siguientes componentes:
-
----
-
-### auth_bp — Autenticación y Gestión de Usuarios
-
-Encargado de todas las operaciones relacionadas con el acceso seguro al sistema. Debe incluir:
-
-* Registro de usuarios autorizados.
-* Inicio de sesión mediante validación de credenciales.
-* Generación y validación de tokens de autenticación (JWT).
-* Manejo de errores de acceso.
-
-Este módulo garantiza que todas las acciones dentro del sistema sean realizadas solo por usuarios autenticados.
-
----
-
-### admin_bp — Administración y Gestión de Centros, Pacientes y Doctores
-
-Módulo orientado a tareas administrativas, encargado de configurar los elementos base del sistema. Debe incluir:
-
-* Creación de entidades principales: centros médicos, pacientes y doctores.
-* Carga de datos, tanto masiva como individual, utilizando archivos en formato JSON cuando sea requerido.
-* Opciones de consulta para todos los tipos de registros, permitiendo:
-
-  * Búsqueda individual por ID.
-  * Visualización opcional de una lista completa de registros.
-
-Este módulo está diseñado para usuarios con roles administrativos o de gestión.
+**Com es comuniquen**
+- El servei de cites **no pot llegir** la base de dades d'usuaris. Abans de guardar una cita, pregunta per REST (`requests`) si el doctor, el centre i el pacient existeixen i si el pacient és actiu.
+- Per fer aquestes consultes, el servei de cites s'identifica amb un **token intern** de rol `servicio` (dura 2 minuts).
+- Els dos serveis comparteixen la clau `JWT_SECRET`. Així, el servei de cites pot **verificar** els tokens que genera el servei d'usuaris sense haver-li de preguntar a cada petició. El rol i l'`id_doctor` o l'`id_paciente` ja viatgen dins del token.
+- Si el servei d'usuaris no respon, el de cites contesta **503** en JSON, en lloc de fallar.
 
 ---
 
-### citas_bp — Gestión Operativa de Citas
+## 2. Estructura del repositori
 
-Responsable del núcleo funcional de **OdontoCare**: la planificación, administración y control de citas médicas. Debe incluir:
-
-* Creación, actualización, consulta y eliminación de citas.
-* Validación de disponibilidad de doctores y centros.
-* Reglas operativas para evitar conflictos en la agenda.
-* Respuestas en formato JSON con mensajes claros y estructurados.
-
-Este módulo será el más utilizado durante la operación diaria d
-
-**Nota**: El resto de la actividad se encuentra descrito en el enunciado del ejercicio. El estudiante debe leer detenidamente cada uno de los puntos de la actividad para desarrollar correctamente el ejercicio. 
-
----
-
-## Requisitos de Entrega y Demostración
-
-La entrega final del proyecto no solo incluye el código fuente, sino también la demostración práctica y la evidencia del correcto funcionamiento del sistema basado en microservicios.
-
----
-
-### Código Funcional (Fork en Git)
-
-El requisito fundamental es la entrega del código fuente completo y funcional.
-
-* **Plataforma**: El código debe estar alojado en un repositorio Git.
-* **Contenido**: El repositorio debe incluir todos los componentes del sistema **OdontoCare**, siguiendo la arquitectura distribuida definida, con servicios independientes para **Usuarios/Administración** y **Citas**.
-* El estudiante debe desarrollar y presentar un conjunto de scripts que demuestren de forma práctica el funcionamiento de los servicios y su correcta interacción.
-
----
-
-### Pruebas de Integración (Opcional)
-
-De forma opcional, se pueden incluir o desarrollar pruebas de integración que validen la comunicación entre los distintos servicios y el acceso externo a los endpoints expuestos.
-
-Las pruebas de integración podrán incluir cualquiera de los siguientes métodos:
-
-* Scripts que realicen llamadas directas a los endpoints del servicio (utilizando librerías HTTP o comandos como `curl`).
-* Implementación de pruebas unitarias utilizando **unittest** o el módulo **flask.testing**.
-
----
-
-### Documentación de Pruebas de Endpoints
-
-Se deberá entregar documentación o scripts que incluyan, de forma clara y ordenada, la siguiente información para cada prueba de endpoint realizada:
-
-* **Endpoint utilizado**: Ruta completa del servicio REST.
-* **Archivo de entrada**: Cuerpo de la solicitud enviado, obligatoriamente en formato **JSON**.
+```
+├── data/
+│   ├── datos.csv                  # dades fictícies per a la càrrega inicial
+│   └── datos_con_errores.csv      # CSV amb errors per demostrar la validació
+├── odontocare/
+│   ├── docker-compose.yml         # engega els dos microserveis
+│   ├── .env.example               # plantilla de variables d'entorn (secrets)
+│   ├── servicio_usuarios/
+│   │   ├── Dockerfile · .dockerignore · requirements.txt · run.py
+│   │   ├── app/
+│   │   │   ├── __init__.py        # create_app(): blueprints, errors JSON, admin inicial
+│   │   │   ├── config.py          # configuració per variables d'entorn
+│   │   │   ├── extensiones.py     # objecte db (Flask-SQLAlchemy)
+│   │   │   ├── modelos.py         # Usuario, Paciente, Doctor, Centro
+│   │   │   ├── seguridad.py       # JWT + decorador @requiere_rol
+│   │   │   ├── servicios.py       # lògica d'altes (individuals i massives)
+│   │   │   ├── utilidades.py      # errors JSON, validació, paginació
+│   │   │   └── rutas/
+│   │   │       ├── auth.py        # auth_bp
+│   │   │       └── admin.py       # admin_bp
+│   │   └── tests/                 # 21 tests (pytest + flask.testing)
+│   ├── servicio_citas/
+│   │   ├── Dockerfile · .dockerignore · requirements.txt · run.py
+│   │   ├── app/
+│   │   │   ├── __init__.py · config.py · extensiones.py · utilidades.py
+│   │   │   ├── modelos.py         # Cita
+│   │   │   ├── seguridad.py       # verificació de JWT + @requiere_rol
+│   │   │   ├── cliente_usuarios.py# crides REST al servei d'usuaris
+│   │   │   └── rutas/citas.py     # citas_bp
+│   │   └── tests/                 # 20 tests (simulen el servei d'usuaris amb "responses")
+│   ├── cliente/
+│   │   ├── carga_inicial.py       # client: login + càrrega del CSV + crea una cita
+│   │   ├── pruebas_endpoints.py   # 50 proves d'integració + genera la documentació
+│   │   └── requirements.txt
+│   └── docs/
+│       ├── pruebas_endpoints.md   # documentació de cada endpoint provat (generada)
+│       └── guion_video.md         # guió del vídeo de 5 minuts
+├── video/                         # vídeo explicatiu
+├── requirements.txt               # tot el necessari per treballar en local
+└── setup.cfg                      # configuració de flake8 (PEP 8)
+```
 
 ---
 
-### Video Explicativo
+## 3. Com executar-ho
 
-Se requiere una demostración visual, clara y concisa del aplicativo desarrollado.
+### Opció A — Amb Docker (recomanada)
 
-**Requisitos del video:**
+Cal tenir **Docker Desktop** engegat. Des de la carpeta `odontocare`:
 
-* **Duración máxima**: 5 minutos.
-* **Contenido**: Debe evidenciar claramente el funcionamiento completo del aplicativo, incluyendo la interacción entre los microservicios.
-* **Funcionamiento**: Mostrar el flujo de trabajo del sistema, desde la inicialización de los servicios hasta la creación de una cita médica, destacando la comunicación RESTful entre los módulos.
+```bash
+cd odontocare
+docker compose up --build -d     # construeix les imatges i engega els dos serveis
+docker compose ps                # tots dos han de sortir "running" (usuarios: "healthy")
+```
 
+Comprovació ràpida: http://localhost:5001/salud i http://localhost:5002/salud
+
+**Càrrega inicial** (en una altra terminal, amb Python 3.13):
+
+```bash
+python -m pip install -r cliente/requirements.txt
+python cliente/carga_inicial.py
+```
+
+Per aturar-ho: `docker compose down` (les dades es conserven als volums). Per començar de zero: `docker compose down -v`.
+
+**Secrets:** per defecte es fan servir valors de desenvolupament. Per canviar-los, copia `.env.example` com a `.env` i edita'l. El `.env` no es puja a GitHub.
+
+### Opció B — En local, sense Docker
+
+```bash
+python -m pip install -r requirements.txt
+
+# Terminal 1
+cd odontocare/servicio_usuarios
+python run.py                    # http://localhost:5001
+
+# Terminal 2
+cd odontocare/servicio_citas
+python run.py                    # http://localhost:5002
+
+# Terminal 3
+cd odontocare
+python cliente/carga_inicial.py
+```
+
+### Què fa `carga_inicial.py`
+
+1. Llegeix `data/datos.csv` i **valida cada fila** (tipus, camps obligatoris, telèfon, estat). Les files incorrectes es descarten i s'indica el número de fila i el motiu. Es pot provar amb `--csv ../data/datos_con_errores.csv`.
+2. Fa **login** amb l'usuari `admin` del CSV.
+3. Envia els registres **un per un** (`/admin/usuario`, `/admin/centros`, `/admin/doctores`, `/admin/pacientes`). El servidor no rep mai el CSV.
+4. Crea una **cita** per a l'endemà a les 10:00. Si aquella hora ja està ocupada, prova la franja següent de 30 minuts.
+5. **Imprimeix el JSON** de la cita creada.
+
+Es pot executar més d'una vegada: els registres que ja existeixen es detecten (409) i no es dupliquen.
+
+---
+
+## 4. Usuaris i rols
+
+| Rol | Què pot fer |
+|---|---|
+| `admin` | Tot: altes, consultes, modificacions i eliminacions; agendar cites; filtrar cites per doctor, centre, data, estat o pacient |
+| `secretaria` | Consultar doctors, pacients i centres; llistar cites **filtrant per data**; cancel·lar i reprogramar cites |
+| `medico` | Consultar doctors i centres; veure **només les seves** cites (filtres: data i estat) |
+| `paciente` | Consultar doctors i centres; **agendar cites per a si mateix**; veure només les seves cites |
+| `servicio` | Rol intern del servei de cites: només consulta doctors, pacients i centres |
+
+**Usuaris del CSV (dades fictícies):**
+
+| Rol | Usuari | Contrasenya |
+|---|---|---|
+| admin | `admin` | `Admin1234!` |
+| secretaria | `secretaria.marta` | `Secretaria2027` |
+| medico | `dra.puig` | `DoctoraPuig2027` |
+| paciente | `pac.garcia` | `PacientGarcia1` |
+
+---
+
+## 5. Endpoints
+
+Totes les respostes són **JSON**, també els errors, amb aquest format:
+
+```json
+{"error": true, "codigo": 404, "mensaje": "La cita 99 no existe."}
+```
+
+Les rutes protegides necessiten la capçalera `Authorization: Bearer <token>`.
+
+### Servei d'usuaris (`http://localhost:5001`)
+
+| Mètode | Ruta | Rols | Descripció |
+|---|---|---|---|
+| GET | `/salud` | públic | Estat del servei |
+| POST | `/auth/login` | públic | Retorna el token JWT |
+| POST | `/auth/registro` | admin | Registra un usuari autoritzat (admin/secretaria) |
+| GET | `/auth/perfil` | tots | Dades de l'usuari del token |
+| POST | `/admin/usuario` | admin | Crea usuari `admin` o `secretaria` |
+| POST | `/admin/doctores` | admin | Crea doctor + usuari `medico` |
+| POST | `/admin/pacientes` | admin | Crea pacient + usuari `paciente` |
+| POST | `/admin/centros` | admin | Crea centre mèdic |
+| GET | `/admin/usuarios[/<id>]` | admin | Llista (filtre `rol`) o consulta per ID |
+| GET | `/admin/doctores[/<id>]` | tots + servicio | Llista (filtre `especialidad`) o per ID |
+| GET | `/admin/pacientes[/<id>]` | admin, secretaria, servicio | Llista (filtre `estado`) o per ID |
+| GET | `/admin/centros[/<id>]` | tots + servicio | Llista o per ID |
+| PUT | `/admin/<doctores\|pacientes\|centros>/<id>` | admin | Modifica camps |
+| DELETE | `/admin/<doctores\|pacientes\|centros>/<id>` | admin | Elimina el registre (i el seu usuari) |
+
+Els `POST` d'`/admin` accepten **un objecte** (alta individual) o **una llista** (càrrega massiva en JSON). La càrrega massiva és de **"tot o res"**: si un registre és incorrecte, no se'n guarda cap i es retorna la posició de cada error.
+
+### Servei de cites (`http://localhost:5002`)
+
+| Mètode | Ruta | Rols | Descripció |
+|---|---|---|---|
+| GET | `/salud` | públic | Estat del servei |
+| POST | `/citas` | admin, paciente | Agendar una cita |
+| GET | `/citas` | tots | Llistar cites amb filtres segons el rol |
+| GET | `/citas/<id>` | tots (metge i pacient, només les seves) | Consultar una cita |
+| PUT | `/citas/<id>` | secretaria, admin | **Cancel·lar** la cita |
+| PATCH | `/citas/<id>` | secretaria, admin | Reprogramar data i/o motiu |
+| DELETE | `/citas/<id>` | admin | Eliminar la cita |
+
+Exemple de cos per a `POST /citas`:
+
+```json
+{"fecha": "2027-01-15T10:30", "motivo": "Revisión", "id_doctor": 1, "id_centro": 1, "id_paciente": 2}
+```
+
+**Paginació:** totes les llistes accepten `?pagina=1&por_pagina=10` (màxim 100) i retornen:
+
+```json
+{"elementos": [...], "paginacion": {"pagina": 1, "por_pagina": 10, "total": 23, "paginas": 3}}
+```
+
+---
+
+## 6. Regles de negoci de les cites
+
+En agendar (`POST /citas`) es comprova, en aquest ordre:
+
+1. El format de les dades: `fecha` amb format `AAAA-MM-DDTHH:MM` i futura, `motivo` de 3 a 255 caràcters, i identificadors enters → **400**
+2. Un pacient només pot demanar cita **per a si mateix** → **403**
+3. **El doctor existeix** (consulta REST) → **404**
+4. **El centre existeix** (consulta REST) → **404**
+5. **El pacient existeix** (REST) → **404**, i **està ACTIU** → **409**
+6. **El doctor no té una altra cita a la mateixa data i hora** (doble reserva) → **409**
+7. El pacient tampoc no té una altra cita a la mateixa hora → **409**
+
+Les cites **cancel·lades no compten** per a la doble reserva: si se'n cancel·la una, aquella hora queda lliure.
+
+En cancel·lar (`PUT /citas/<id>`): la cita ha d'existir (**404**) i no pot estar ja cancel·lada (**409**). L'estat passa a `Cancelada`.
+
+---
+
+## 7. Proves
+
+### Tests unitaris (pytest + `flask.testing`)
+
+```bash
+python -m pip install -r requirements.txt
+cd odontocare/servicio_usuarios && python -m pytest -v    # 21 tests
+cd ../servicio_citas && python -m pytest -v               # 20 tests
+```
+
+Els tests del servei de cites **simulen** el servei d'usuaris amb la llibreria `responses`. Així es pot provar també què passa si l'altre servei està caigut.
+
+### Proves d'integració (amb els serveis engegats)
+
+```bash
+cd odontocare
+python cliente/carga_inicial.py
+python cliente/pruebas_endpoints.py --markdown docs/pruebas_endpoints.md
+```
+
+Fa **50 peticions reals** als dos microserveis: casos correctes, errors de validació, permisos per rol, doble reserva, pacient inactiu, cancel·lacions, etc. Per a cada prova comprova el codi HTTP esperat.
+
+La documentació que genera, **[docs/pruebas_endpoints.md](odontocare/docs/pruebas_endpoints.md)**, inclou per a cada prova l'**endpoint complet** i el **JSON d'entrada**, tal com demana l'enunciat, i també la resposta obtinguda.
+
+### Estil de codi
+
+```bash
+flake8      # des de l'arrel: comprova PEP 8 (configuració a setup.cfg)
+```
+
+---
+
+## 8. Decisions de disseny i relació amb els apunts
+
+| Decisió | Per què | Apunts |
+|---|---|---|
+| API REST amb recursos, verbs i codis d'estat coherents (200, 201, 400, 401, 403, 404, 409, 503) | Que el client sàpiga què ha passat només amb el codi | Tema 1b (codis HTTP), Tema 2a (serveis RESTful) |
+| Blueprints `auth_bp`, `admin_bp` i `citas_bp` + `create_app()` | Codi modular, sense tot en un sol fitxer | Tema 2f (modularitat i Blueprints) |
+| Tots els errors en JSON (`errorhandler`) | L'enunciat demana JSON també en els errors | Tema 2d (control d'errors a Flask) |
+| Validació de cada camp i rebuig de camps desconeguts | No guardar mai dades incorrectes | Tema 2e (dades de la petició) |
+| SQLAlchemy amb models i relacions 1 a 1 (Usuario–Doctor, Usuario–Paciente) | Persistència amb ORM | Temes 3a i 3b (bases de dades i SQLAlchemy) |
+| JWT amb `sub`, `rol`, `iat`, `exp` i decorador `@requiere_rol` | 401 si falla l'autenticació, 403 si falla l'autorització | Tema 3c (tokens i autorització); Tema 3c del B2 (decoradors) |
+| Contrasenyes amb hash (werkzeug) i mateix missatge si falla l'usuari o la contrasenya | Seguretat: no guardar contrasenyes i no revelar quins usuaris existeixen | Tema 3c |
+| Clau secreta i configuració per variables d'entorn (`.env`) | No posar secrets al codi | Tema 3b |
+| Client amb `requests` i `timeout` | Consumir l'API com un client extern | Tema 1c (client d'API) |
+| Dos microserveis amb BD pròpia que es parlen per REST | Independència i responsabilitat única | Tema 4a (microserveis i contenidors) |
+| Dockerfile amb `python:3.13-slim`, `requirements.txt` primer (memòria cau), usuari **no root** i `HEALTHCHECK` | Imatges petites, ràpides de reconstruir i més segures | Temes 4b, 4c i 4e; ej4e1 |
+| `docker-compose.yml` amb xarxa, volums i `depends_on: service_healthy` | Engegar-ho tot amb una ordre i en l'ordre correcte | Tema 4d/4e |
+| Tests amb `flask.testing` i `responses` | Provar cada servei per separat | Tema 6b del B1 (depuració); Tema 4 del B2 (TDD) |
+
+### Lliçons aplicades del projecte final del B2
+
+Al B2 la professora va assenyalar tres punts de millora. En aquest projecte s'han tingut en compte així:
+
+1. **Preparació de les dades** → el client valida el CSV abans d'enviar-lo, i l'API torna a validar cada camp. La càrrega massiva és de "tot o res" i indica la posició de cada error.
+2. **Mètriques per avaluar** → aquí no hi ha models, però sí resultats que es poden mesurar: **41 tests unitaris** i **50 proves d'integració** amb el codi HTTP esperat per a cada cas, documentades a `docs/pruebas_endpoints.md`.
+3. **Dependències** → un `requirements.txt` **per a cada servei i per al client**, amb **versions fixades**, imatges Docker amb la mateixa versió de Python (3.13) i un `requirements.txt` a l'arrel per treballar en local. Així el projecte s'executa igual en qualsevol ordinador.
+
+### Limitacions conegudes
+
+- SQLite va bé per a aquest projecte, però amb molts usuaris alhora caldria una base de dades com PostgreSQL (un contenidor més).
+- Si s'elimina un doctor, un pacient o un centre, les seves cites es conserven al servei de cites com a historial. El servei d'usuaris no pot esborrar-les perquè no té accés a aquella base de dades.
+- Els tokens no es poden revocar abans que caduquin (60 minuts per defecte).
+
+---
+
+## 9. Vídeo
+
+El vídeo explicatiu (màxim 5 minuts) és a la carpeta [`video/`](video/). El guió és a [`odontocare/docs/guion_video.md`](odontocare/docs/guion_video.md).
